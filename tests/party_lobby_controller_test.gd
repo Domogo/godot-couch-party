@@ -62,6 +62,7 @@ func _run() -> void:
 		failures,
 	)
 	_test_south_button_joins_before_it_confirms(failures)
+	_test_unassigned_disconnect_clears_input(failures)
 	_test_custom_policy_can_change_join_behavior(failures)
 
 	if failures.is_empty():
@@ -103,6 +104,42 @@ func _test_south_button_joins_before_it_confirms(failures: Array[String]) -> voi
 		controller.lobby_state()["roster"],
 		roster,
 		"a focused-control confirmation must not mutate the joined roster",
+		failures,
+	)
+
+
+func _test_unassigned_disconnect_clears_input(failures: Array[String]) -> void:
+	var party: RefCounted = PartySession.new({"max_players": 2})
+	var router: RefCounted = InputRouter.new()
+	var controller: RefCounted = PartyLobbyController.new()
+	_expect(controller.setup(party, router), "the controller should configure", failures)
+
+	var motion := InputEventJoypadMotion.new()
+	motion.device = 2
+	motion.axis = JOY_AXIS_LEFT_X
+	motion.axis_value = 0.75
+	controller.handle_event(motion)
+	controller.device_connection_changed(2, false)
+	controller.device_connection_changed(2, true)
+	var join_action: String = controller.handle_event(_button(2, JOY_BUTTON_START))
+	_expect_equal(join_action, "joined", "Start should join the replacement controller", failures)
+	_expect_equal(
+		router.frame_for_device(2)["move"],
+		Vector2.ZERO,
+		"a replacement controller should not inherit stick movement",
+		failures,
+	)
+
+	controller.add_bot(PartySession.BOT_EASY)
+	var full_action: String = controller.handle_event(_button(3, JOY_BUTTON_A))
+	_expect_equal(full_action, "full", "South should fail to join a full lobby", failures)
+	controller.device_connection_changed(3, false)
+	controller.remove_last_bot()
+	controller.device_connection_changed(3, true)
+	_expect_equal(
+		controller.handle_event(_button(3, JOY_BUTTON_A)),
+		"ready",
+		"a replacement controller should join on its first South press",
 		failures,
 	)
 
