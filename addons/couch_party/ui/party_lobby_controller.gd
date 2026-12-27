@@ -71,6 +71,8 @@ func device_connection_changed(device_id: int, connected: bool) -> String:
 		return "ignored"
 	var player_id: int = _party.player_for_device(device_id)
 	if player_id < 0:
+		if not connected and device_id >= 0:
+			_input_router.clear_device(device_id)
 		return "available" if connected else "ignored"
 	var action := "reconnected" if connected else "disconnected"
 	if connected:
